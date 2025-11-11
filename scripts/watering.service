@@ -1,0 +1,36 @@
+[Unit]
+Description=Garden Watering System
+Documentation=https://github.com/nicklangstone/watering
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+Group=gpio
+
+# Working directory
+WorkingDirectory=/home/pi/watering
+
+# Binary location
+ExecStart=/home/pi/watering/watering -config=/home/pi/watering/config.yaml
+
+# Restart policy
+Restart=always
+RestartSec=10
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+
+# Security
+NoNewPrivileges=true
+PrivateTmp=true
+
+# Resource limits
+LimitNOFILE=1024
+MemoryLimit=100M
+
+[Install]
+WantedBy=multi-user.target
+

@@ -1,0 +1,52 @@
+server:
+  port: 8080
+  host: "0.0.0.0"
+
+system:
+  mode: "development"  # "production" or "development"
+  log_level: "debug"    # "debug", "info", "warn", "error"
+  log_file: "watering.log"         # Empty for stdout, or path like "logs/watering.log"
+  db_path: "watering.db"
+  history_size: 100
+
+valves:
+  - id: 1
+    name: "Vegetable Garden"
+    description: "Vegetable garden and fruit trees"
+    type: "solenoid"
+    gpio_control: 25
+    
+  - id: 2
+    name: "Front Garden"
+    description: "Front garden and north side fence"
+    type: "solenoid"
+    gpio_control: 24
+    
+  - id: 3
+    name: "Study Garden"
+    description: "Study garden area"
+    type: "solenoid"
+    gpio_control: 23
+
+schedules:
+  - id: "morning-veg"
+    name: "Morning Vegetables"
+    valve_id: 1
+    cron: "5 6 * * *"      # 6:05 AM daily
+    duration: 480          # 8 minutes
+    enabled: true
+    
+  - id: "evening-veg"
+    name: "Evening Vegetables"
+    valve_id: 1
+    cron: "5 21 * * *"     # 9:05 PM daily
+    duration: 300          # 5 minutes
+    enabled: true
+    
+  - id: "morning-front"
+    name: "Morning Front Garden"
+    valve_id: 2
+    cron: "20 6 * * *"     # 6:20 AM daily
+    duration: 300          # 5 minutes
+    enabled: true
+

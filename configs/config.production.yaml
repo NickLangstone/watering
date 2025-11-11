@@ -1,0 +1,52 @@
+server:
+  port: 8080
+  host: "0.0.0.0"
+
+system:
+  mode: "production"
+  log_level: "info"
+  log_file: "/home/pi/watering/logs/watering.log"
+  db_path: "/home/pi/watering/watering.db"
+  history_size: 100
+
+valves:
+  - id: 1
+    name: "Vegetable Garden"
+    description: "Vegetable garden and fruit trees"
+    type: "solenoid"
+    gpio_control: 25
+    
+  - id: 2
+    name: "Front Garden"
+    description: "Front garden and north side fence"
+    type: "solenoid"
+    gpio_control: 24
+    
+  - id: 3
+    name: "Study Garden"
+    description: "Study garden area"
+    type: "solenoid"
+    gpio_control: 23
+
+schedules:
+  - id: "morning-veg"
+    name: "Morning Vegetables"
+    valve_id: 1
+    cron: "5 6 * * *"
+    duration: 480
+    enabled: true
+    
+  - id: "evening-veg"
+    name: "Evening Vegetables"
+    valve_id: 1
+    cron: "5 21 * * *"
+    duration: 300
+    enabled: true
+    
+  - id: "morning-front"
+    name: "Morning Front Garden"
+    valve_id: 2
+    cron: "20 6 * * *"
+    duration: 300
+    enabled: true
+
