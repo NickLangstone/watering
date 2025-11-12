@@ -2,6 +2,7 @@
   import { onMount, onDestroy } from 'svelte';
   import ValveCard from './lib/ValveCard.svelte';
   import HistoryTable from './lib/HistoryTable.svelte';
+  import ScheduleEditor from './lib/ScheduleEditor.svelte';
   import * as api from './lib/api.js';
 
   let valves = [];
@@ -10,6 +11,7 @@
   let error = null;
   let lastUpdate = null;
   let refreshInterval;
+  let selectedValve = null;
 
   async function loadData() {
     try {
@@ -54,6 +56,14 @@
     } catch (err) {
       error = err.message;
     }
+  }
+
+  function handleSchedule(valve) {
+    selectedValve = valve;
+  }
+
+  function handleScheduleClose() {
+    selectedValve = null;
   }
 
   onMount(() => {
@@ -123,6 +133,7 @@
               onOpen={handleOpen}
               onClose={handleClose}
               onOpenTimed={handleOpenTimed}
+              onSchedule={handleSchedule}
             />
           {/each}
         </div>
@@ -139,6 +150,9 @@
       <p>Built with Go, Svelte, and ❤️ for reliable garden watering</p>
     </footer>
   </div>
+
+  <!-- Schedule Editor Modal -->
+  <ScheduleEditor valve={selectedValve} onClose={handleScheduleClose} />
 </main>
 
 <style>

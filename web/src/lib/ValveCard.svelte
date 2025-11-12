@@ -3,6 +3,7 @@
   export let onOpen;
   export let onClose;
   export let onOpenTimed;
+  export let onSchedule;
 
   let timedDuration = 300; // 5 minutes default
 
@@ -71,6 +72,13 @@
         Open for {Math.floor(timedDuration / 60)}m
       </button>
     </div>
+
+    <button
+      on:click={() => onSchedule(valve)}
+      class="px-4 py-2 bg-purple-600 text-white rounded hover:bg-purple-700 transition-colors"
+    >
+      Schedule
+    </button>
   </div>
 
   <div class="mt-3 text-xs text-gray-500">

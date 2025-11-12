@@ -7,3 +7,4 @@ logs/
 deploy/
 deploy-web/
 cmd/watering/web/
+watering.db

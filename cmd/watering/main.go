@@ -89,6 +89,7 @@ func main() {
 
 	// Register API routes
 	apiHandler := api.New(valveManager)
+	apiHandler.SetConfigPath(*configPath)
 	apiHandler.RegisterRoutes(mux)
 
 	// Serve embedded web assets

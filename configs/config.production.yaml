@@ -17,8 +17,8 @@ valves:
     gpio_control: 25
     
   - id: 2
-    name: "Front Garden"
-    description: "Front garden and north side fence"
+    name: "Glasshouse Garden"
+    description: "Glasshouse next to fence"
     type: "solenoid"
     gpio_control: 24
     
@@ -43,8 +43,8 @@ schedules:
     duration: 300
     enabled: true
     
-  - id: "morning-front"
-    name: "Morning Front Garden"
+  - id: "morning-glasshouse"
+    name: "Morning Glasshouse Garden"
     valve_id: 2
     cron: "20 6 * * *"
     duration: 300

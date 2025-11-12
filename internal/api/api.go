@@ -6,8 +6,10 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/nicklangstone/watering/internal/config"
 	"github.com/nicklangstone/watering/internal/valve"
 )
 
@@ -27,14 +29,21 @@ type valveManager interface {
 // Handler handles HTTP requests for the watering system API.
 // Following coding standards: using vertical slice approach.
 type Handler struct {
-	manager valveManager
+	manager    valveManager
+	configPath string
 }
 
 // New creates a new API handler.
 func New(manager valveManager) *Handler {
 	return &Handler{
-		manager: manager,
+		manager:    manager,
+		configPath: "",
 	}
+}
+
+// SetConfigPath sets the path to the configuration file for schedule updates.
+func (h *Handler) SetConfigPath(path string) {
+	h.configPath = path
 }
 
 // RegisterRoutes registers all API routes with the provided mux.
@@ -50,6 +59,10 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/valves/{id}", h.handleGetValve)
 	mux.HandleFunc("GET /api/valves/{id}/history", h.handleGetValveHistory)
 	mux.HandleFunc("GET /api/history", h.handleGetAllHistory)
+
+	// Schedule endpoints
+	mux.HandleFunc("GET /api/valves/{id}/schedules", h.handleGetValveSchedules)
+	mux.HandleFunc("PUT /api/valves/{id}/schedules", h.handleUpdateValveSchedules)
 
 	// Health check
 	mux.HandleFunc("GET /api/health", h.handleHealth)
@@ -322,3 +335,163 @@ func (rw *responseWriter) WriteHeader(code int) {
 	rw.ResponseWriter.WriteHeader(code)
 }
 
+// ScheduleRequest represents a schedule from the frontend
+type ScheduleRequest struct {
+	Name     string `json:"name"`
+	Hour     int    `json:"hour"`
+	Minute   int    `json:"minute"`
+	Days     []int  `json:"days"`     // 0=Sun, 1=Mon, ... 6=Sat
+	Duration int    `json:"duration"` // minutes
+	Enabled  bool   `json:"enabled"`
+}
+
+// ScheduleResponse represents a schedule for the frontend
+type ScheduleResponse struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Hour     int    `json:"hour"`
+	Minute   int    `json:"minute"`
+	Days     []int  `json:"days"`
+	Duration int    `json:"duration"` // minutes
+	Enabled  bool   `json:"enabled"`
+}
+
+// handleGetValveSchedules returns all schedules for a valve
+func (h *Handler) handleGetValveSchedules(w http.ResponseWriter, r *http.Request) {
+	valveID, err := h.parseValveID(r)
+	if err != nil {
+		h.respondError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	if h.configPath == "" {
+		h.respondError(w, http.StatusInternalServerError, "config path not set")
+		return
+	}
+
+	cfg, err := config.Load(h.configPath)
+	if err != nil {
+		h.respondError(w, http.StatusInternalServerError, fmt.Sprintf("failed to load config: %v", err))
+		return
+	}
+
+	schedules := []ScheduleResponse{}
+	for _, s := range cfg.Schedules {
+		if s.ValveID == valveID {
+			hour, minute, days := parseCron(s.Cron)
+			schedules = append(schedules, ScheduleResponse{
+				ID:       s.ID,
+				Name:     s.Name,
+				Hour:     hour,
+				Minute:   minute,
+				Days:     days,
+				Duration: s.Duration / 60, // convert seconds to minutes
+				Enabled:  s.Enabled,
+			})
+		}
+	}
+
+	h.respondJSON(w, http.StatusOK, schedules)
+}
+
+// handleUpdateValveSchedules updates schedules for a valve
+func (h *Handler) handleUpdateValveSchedules(w http.ResponseWriter, r *http.Request) {
+	valveID, err := h.parseValveID(r)
+	if err != nil {
+		h.respondError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	if h.configPath == "" {
+		h.respondError(w, http.StatusInternalServerError, "config path not set")
+		return
+	}
+
+	var schedules []ScheduleRequest
+	if err := json.NewDecoder(r.Body).Decode(&schedules); err != nil {
+		h.respondError(w, http.StatusBadRequest, fmt.Sprintf("invalid request body: %v", err))
+		return
+	}
+
+	cfg, err := config.Load(h.configPath)
+	if err != nil {
+		h.respondError(w, http.StatusInternalServerError, fmt.Sprintf("failed to load config: %v", err))
+		return
+	}
+
+	// Remove old schedules for this valve
+	newSchedules := []config.ScheduleConfig{}
+	for _, s := range cfg.Schedules {
+		if s.ValveID != valveID {
+			newSchedules = append(newSchedules, s)
+		}
+	}
+
+	// Add new schedules
+	for i, s := range schedules {
+		id := fmt.Sprintf("valve%d-schedule%d", valveID, i+1)
+		newSchedules = append(newSchedules, config.ScheduleConfig{
+			ID:       id,
+			Name:     s.Name,
+			ValveID:  valveID,
+			Cron:     buildCron(s.Hour, s.Minute, s.Days),
+			Duration: s.Duration * 60, // convert minutes to seconds
+			Enabled:  s.Enabled,
+		})
+	}
+
+	cfg.Schedules = newSchedules
+
+	if err := config.Save(h.configPath, cfg); err != nil {
+		h.respondError(w, http.StatusInternalServerError, fmt.Sprintf("failed to save config: %v", err))
+		return
+	}
+
+	slog.Info("schedules updated",
+		slog.Int("valve_id", valveID),
+		slog.Int("count", len(schedules)))
+
+	h.respondJSON(w, http.StatusOK, map[string]interface{}{
+		"message": "schedules updated",
+		"count":   len(schedules),
+	})
+}
+
+// parseCron extracts hour, minute, and days from a cron expression
+// Format: "minute hour * * days" e.g. "5 6 * * 1,3,5"
+func parseCron(cron string) (hour, minute int, days []int) {
+	parts := strings.Fields(cron)
+	if len(parts) < 5 {
+		return 0, 0, []int{0, 1, 2, 3, 4, 5, 6}
+	}
+
+	minute, _ = strconv.Atoi(parts[0])
+	hour, _ = strconv.Atoi(parts[1])
+
+	dayStr := parts[4]
+	if dayStr == "*" {
+		days = []int{0, 1, 2, 3, 4, 5, 6}
+	} else {
+		for _, d := range strings.Split(dayStr, ",") {
+			if day, err := strconv.Atoi(strings.TrimSpace(d)); err == nil {
+				days = append(days, day)
+			}
+		}
+	}
+
+	return hour, minute, days
+}
+
+// buildCron creates a cron expression from hour, minute, and days
+// Format: "minute hour * * days"
+func buildCron(hour, minute int, days []int) string {
+	dayStr := "*"
+	if len(days) > 0 && len(days) < 7 {
+		dayStrs := make([]string, len(days))
+		for i, d := range days {
+			dayStrs[i] = strconv.Itoa(d)
+		}
+		dayStr = strings.Join(dayStrs, ",")
+	}
+	return fmt.Sprintf("%d %d * * %s", minute, hour, dayStr)
+}

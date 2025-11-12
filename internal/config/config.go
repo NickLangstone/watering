@@ -72,6 +72,20 @@ func Load(configPath string) (*Config, error) {
 	return &cfg, nil
 }
 
+// Save writes the configuration to a file.
+func Save(path string, cfg *Config) error {
+	data, err := yaml.Marshal(cfg)
+	if err != nil {
+		return fmt.Errorf("failed to marshal config: %v", err)
+	}
+
+	if err := os.WriteFile(path, data, 0644); err != nil {
+		return fmt.Errorf("failed to write config file: %v", err)
+	}
+
+	return nil
+}
+
 // validate checks that the configuration is valid.
 func (c *Config) validate() error {
 	// Validate server config

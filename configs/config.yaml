@@ -1,52 +1,56 @@
 server:
-  port: 8080
-  host: "0.0.0.0"
-
+    port: 8080
+    host: 0.0.0.0
 system:
-  mode: "development"  # "production" or "development"
-  log_level: "debug"    # "debug", "info", "warn", "error"
-  log_file: "watering.log"         # Empty for stdout, or path like "logs/watering.log"
-  db_path: "watering.db"
-  history_size: 100
-
+    mode: development
+    log_level: debug
+    log_file: watering.log
+    db_path: watering.db
+    history_size: 100
 valves:
-  - id: 1
-    name: "Vegetable Garden"
-    description: "Vegetable garden and fruit trees"
-    type: "solenoid"
-    gpio_control: 25
-    
-  - id: 2
-    name: "Front Garden"
-    description: "Front garden and north side fence"
-    type: "solenoid"
-    gpio_control: 24
-    
-  - id: 3
-    name: "Study Garden"
-    description: "Study garden area"
-    type: "solenoid"
-    gpio_control: 23
-
+    - id: 1
+      name: Vegetable Garden
+      description: Vegetable garden and fruit trees
+      type: solenoid
+      gpio_control: 25
+    - id: 2
+      name: Front Garden
+      description: Front garden and north side fence
+      type: solenoid
+      gpio_control: 24
+    - id: 3
+      name: Study Garden
+      description: Study garden area
+      type: solenoid
+      gpio_control: 23
 schedules:
-  - id: "morning-veg"
-    name: "Morning Vegetables"
-    valve_id: 1
-    cron: "5 6 * * *"      # 6:05 AM daily
-    duration: 480          # 8 minutes
-    enabled: true
-    
-  - id: "evening-veg"
-    name: "Evening Vegetables"
-    valve_id: 1
-    cron: "5 21 * * *"     # 9:05 PM daily
-    duration: 300          # 5 minutes
-    enabled: true
-    
-  - id: "morning-front"
-    name: "Morning Front Garden"
-    valve_id: 2
-    cron: "20 6 * * *"     # 6:20 AM daily
-    duration: 300          # 5 minutes
-    enabled: true
-
+    - id: morning-front
+      name: Morning Front Garden
+      valve_id: 2
+      cron: 20 6 * * *
+      duration: 300
+      enabled: true
+    - id: valve1-schedule1
+      name: Morning Vegetables
+      valve_id: 1
+      cron: 5 6 * * 0,1,3,5
+      duration: 480
+      enabled: true
+    - id: valve1-schedule2
+      name: Evening Vegetables
+      valve_id: 1
+      cron: 5 21 * * *
+      duration: 300
+      enabled: true
+    - id: valve1-schedule3
+      name: Mondays Vegetables
+      valve_id: 1
+      cron: 30 14 * * 1
+      duration: 600
+      enabled: true
+    - id: valve3-schedule1
+      name: Schedule 1
+      valve_id: 3
+      cron: 0 23 * * 0
+      duration: 60
+      enabled: true

@@ -62,3 +62,21 @@ export async function getAllHistory(limit = 100) {
   return response.json();
 }
 
+export async function getValveSchedules(id) {
+  const response = await fetch(`${API_BASE}/valves/${id}/schedules`);
+  if (!response.ok) throw new Error(`Failed to fetch schedules for valve ${id}`);
+  return response.json();
+}
+
+export async function updateValveSchedules(id, schedules) {
+  const response = await fetch(`${API_BASE}/valves/${id}/schedules`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(schedules),
+  });
+  if (!response.ok) throw new Error(`Failed to update schedules for valve ${id}`);
+  return response.json();
+}
+
