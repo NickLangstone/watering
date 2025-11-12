@@ -2,18 +2,48 @@
 set -e
 
 # Configuration
-PI_HOST="${PI_HOST:-pi@raspberrypi.local}"
+PI_HOST="${PI_HOST:-pi@192.168.1.206}"
 REMOTE_DIR="/home/pi/watering"
-ARCH="${ARCH:-arm7}"  # or arm64
+ARCH="${1:-arm6}"  # Default to arm6 (works on all Pi models)
 
 echo "=== Watering System Deployment ==="
 echo "Target: ${PI_HOST}"
 echo "Architecture: ${ARCH}"
 echo ""
 
+# Build web frontend first
+echo "Building web frontend..."
+cd web
+
+# Ensure we're using the right Node version
+if command -v nvm &> /dev/null; then
+    export NVM_DIR="$HOME/.nvm"
+    [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+    nvm use 22 2>/dev/null || echo "Warning: Could not switch to Node 22"
+fi
+
+# Install dependencies if needed
+if [ ! -d "node_modules" ]; then
+    echo "Installing frontend dependencies..."
+    npm install
+fi
+
+# Build for production
+npm run build
+
+cd ..
+
+# Copy web assets to cmd/watering for embedding
+echo "Preparing web assets for embedding..."
+mkdir -p cmd/watering/web
+rm -rf cmd/watering/web/dist
+cp -r web/dist cmd/watering/web/
+
 # Build backend
 echo "Building backend for ${ARCH}..."
-if [ "$ARCH" = "arm7" ]; then
+if [ "$ARCH" = "arm6" ]; then
+    GOOS=linux GOARCH=arm GOARM=6 go build -o watering ./cmd/watering
+elif [ "$ARCH" = "arm7" ]; then
     GOOS=linux GOARCH=arm GOARM=7 go build -o watering ./cmd/watering
 else
     GOOS=linux GOARCH=arm64 go build -o watering ./cmd/watering
@@ -25,6 +55,9 @@ mkdir -p deploy
 cp watering deploy/
 cp configs/config.production.yaml deploy/config.yaml
 cp scripts/watering.service deploy/
+
+# need to stop the watering service before copying the files.
+ssh ${PI_HOST} "sudo systemctl stop watering"
 
 # Copy to Pi
 echo "Copying files to Pi..."

@@ -6,10 +6,27 @@ help: ## Show this help message
 	@echo 'Available targets:'
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  %-15s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-build: ## Build for local development
-	@echo "Building for local development..."
+build: build-web ## Build for local development (includes web frontend)
+	@echo "Building backend for local development..."
 	@go build -o watering-dev ./cmd/watering
 	@echo "Build complete: watering-dev"
+
+build-web: ## Build web frontend
+	@echo "Building web frontend..."
+	@cd web && \
+		(source ~/.nvm/nvm.sh && nvm use 22 2>/dev/null || true) && \
+		([ -d node_modules ] || npm install) && \
+		npm run build
+	@echo "Preparing web assets for embedding..."
+	@mkdir -p cmd/watering/web
+	@rm -rf cmd/watering/web/dist
+	@cp -r web/dist cmd/watering/web/
+	@echo "Web build complete"
+
+build-arm6: build-web ## Build for all Raspberry Pi models (ARMv6, pure Go)
+	@echo "Building for all Raspberry Pi models (ARMv6, pure Go SQLite)..."
+	@GOOS=linux GOARCH=arm GOARM=6 go build -o watering-arm6 ./cmd/watering
+	@echo "Build complete: watering-arm6 (works on all Pi models)"
 
 build-arm7: ## Build for Raspberry Pi 3/4 (32-bit ARM)
 	@echo "Building for Raspberry Pi 3/4 (32-bit ARM)..."
@@ -39,13 +56,16 @@ test: ## Run tests
 
 clean: ## Clean build artifacts
 	@echo "Cleaning build artifacts..."
-	@rm -f watering-dev watering-arm7 watering-arm64 watering
+	@rm -f watering-dev watering-arm6 watering-arm7 watering-arm64 watering
 	@rm -f watering.db
-	@rm -rf logs/
+	@rm -rf logs/ deploy/ deploy-web/ cmd/watering/web/
 	@echo "Clean complete"
 
-deploy: build-arm7 ## Deploy to Raspberry Pi
-	@./scripts/deploy.sh
+deploy: build-arm6 ## Deploy to Raspberry Pi (requires SSH access)
+	@./scripts/deploy.sh arm6
+
+deploy-manual: build-arm6 ## Show manual deployment instructions
+	@./scripts/deploy-manual.sh
 
 fmt: ## Format code
 	@echo "Formatting code..."

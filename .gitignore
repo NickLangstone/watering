@@ -1,2 +1,9 @@
 node_modules/
 *.log
+watering-*
+watering
+*.db
+logs/
+deploy/
+deploy-web/
+cmd/watering/web/

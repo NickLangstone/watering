@@ -2,9 +2,12 @@ package main
 
 import (
 	"context"
+	"embed"
 	"flag"
 	"fmt"
+	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -18,6 +21,9 @@ import (
 	"github.com/nicklangstone/watering/internal/valve"
 	"periph.io/x/host/v3"
 )
+
+//go:embed web/dist
+var webAssets embed.FS
 
 func main() {
 	// Following coding standards: flags only read in main package
@@ -85,8 +91,16 @@ func main() {
 	apiHandler := api.New(valveManager)
 	apiHandler.RegisterRoutes(mux)
 
-	// Serve static files (if any)
-	// TODO: Add embedded static files for frontend
+	// Serve embedded web assets
+	webFS, err := fs.Sub(webAssets, "web/dist")
+	if err != nil {
+		slog.Error("failed to access web assets", slog.String("error", err.Error()))
+	} else {
+		// Serve static files
+		fileServer := http.FileServer(http.FS(webFS))
+		mux.Handle("/", fileServer)
+		slog.Info("serving embedded web assets")
+	}
 
 	// Wrap with logging middleware
 	handler := api.LoggingMiddleware(mux)
@@ -94,17 +108,25 @@ func main() {
 	// Create HTTP server
 	addr := fmt.Sprintf("%s:%d", cfg.Server.Host, cfg.Server.Port)
 	server := &http.Server{
-		Addr:         addr,
 		Handler:      handler,
 		ReadTimeout:  15 * time.Second,
 		WriteTimeout: 15 * time.Second,
 		IdleTimeout:  60 * time.Second,
 	}
 
+	// Create a TCP listener explicitly on IPv4 to avoid IPv6-only binding
+	listener, err := net.Listen("tcp4", addr)
+	if err != nil {
+		slog.Error("failed to create listener", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
+
 	// Start server in goroutine
 	go func() {
-		slog.Info("starting HTTP server", slog.String("address", addr))
-		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		slog.Info("starting HTTP server", 
+			slog.String("address", addr),
+			slog.String("network", "tcp4"))
+		if err := server.Serve(listener); err != nil && err != http.ErrServerClosed {
 			slog.Error("HTTP server error", slog.String("error", err.Error()))
 			os.Exit(1)
 		}
